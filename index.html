@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>UAJK Student Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+    :root {
+        --navy: #1B2340;
+        --navy-light: #262F52;
+        --burgundy: #8B3A42;
+        --paper: #F7F5F0;
+        --panel: #FFFFFF;
+        --ink: #24242B;
+        --muted: #8A8791;
+        --gold: #C2A464;
+        --border: #E7E3D9;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+
+    body { 
+        font-family: 'Inter', sans-serif;
+        color: var(--ink);
+        background: var(--paper);
+        display: flex;
+        overflow: hidden;
+    }
+
+    /* ===== Sidebar ===== */
+    .sidebar {
+        width: 260px;
+        flex-shrink: 0;
+        background: var(--navy);
+        color: var(--paper);
+        display: flex;
+        flex-direction: column;
+        padding: 28px 22px;
+    }
+
+    .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 34px;
+    }
+
+    .brand .mark {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        border: 1.5px solid var(--gold);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-family: 'Fraunces', serif;
+        font-weight: 600;
+        font-size: 11px;
+        color: var(--gold);
+    }
+
+    .brand h1 {
+        font-family: 'Fraunces', serif;
+        font-size: 15px;
+        font-weight: 600;
+        margin: 0;
+        line-height: 1.3;
+    }
+
+    .brand p {
+        margin: 2px 0 0;
+        font-size: 10.5px;
+        color: rgba(247,245,240,0.5);
+        text-transform: uppercase;
+        letter-spacing: 0.6px;
+    }
+
+    .sidebar-label {
+        font-size: 10.5px;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        color: rgba(247,245,240,0.4);
+        margin: 0 0 12px;
+        font-weight: 500;
+    }
+
+    .topic-list {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+
+    .topic {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        padding: 10px 10px;
+        border-radius: 6px;
+        cursor: pointer;
+        background: none;
+        border: none;
+        color: rgba(247,245,240,0.82);
+        font-family: 'Inter', sans-serif;
+        font-size: 13px;
+        text-align: left;
+        transition: background 0.15s ease;
+        width: 100%;
+    }
+
+    .topic:hover { background: var(--navy-light); }
+
+    .topic .num {
+        font-family: 'Fraunces', serif;
+        font-size: 11px;
+        color: var(--gold);
+        flex-shrink: 0;
+        width: 16px;
+    }
+
+    .sidebar-foot {
+        margin-top: auto;
+        font-size: 11px;
+        color: rgba(247,245,240,0.35);
+        padding-top: 20px;
+        border-top: 1px solid rgba(247,245,240,0.1);
+        line-height: 1.5;
+    }
+
+    /* ===== Main chat area ===== */
+    .main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .topbar {
+        padding: 22px 40px;
+        border-bottom: 1px solid var(--border);
+        background: var(--panel);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .topbar h2 {
+        font-family: 'Fraunces', serif;
+        font-size: 19px;
+        font-weight: 600;
+        margin: 0;
+    }
+
+    .topbar p {
+        margin: 3px 0 0;
+        font-size: 12.5px;
+        color: var(--muted);
+    }
+
+    .status {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12px;
+        color: var(--muted);
+    }
+
+    .status span {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: #5FA777;
+    }
+
+    .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 32px 40px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .chat-messages::-webkit-scrollbar { width: 7px; }
+    .chat-messages::-webkit-scrollbar-thumb { background: #DDD6C6; border-radius: 4px; }
+
+    .empty-state {
+        margin: auto;
+        text-align: center;
+        color: var(--muted);
+        max-width: 320px;
+    }
+
+    .empty-state h3 {
+        font-family: 'Fraunces', serif;
+        font-size: 18px;
+        color: var(--ink);
+        margin: 0 0 8px;
+        font-weight: 600;
+    }
+
+    .empty-state p { font-size: 13.5px; line-height: 1.6; margin: 0; }
+
+    .message {
+        padding: 13px 17px;
+        border-radius: 10px;
+        max-width: 620px;
+        line-height: 1.6;
+        font-size: 14.5px;
+        white-space: pre-wrap;
+    }
+
+    .user-message {
+        background: var(--burgundy);
+        color: #fff;
+        margin-left: auto;
+        border-radius: 12px 12px 2px 12px;
+    }
+
+    .bot-message {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--gold);
+        border-radius: 2px 12px 12px 12px;
+    }
+
+    .loading { color: var(--muted); font-style: italic; }
+
+    .chat-input-bar {
+        padding: 18px 40px 26px;
+        background: var(--panel);
+        border-top: 1px solid var(--border);
+    }
+
+    .chat-input {
+        display: flex;
+        gap: 10px;
+        max-width: 700px;
+    }
+
+    .chat-input input {
+        flex: 1;
+        padding: 13px 16px;
+        border: 1.5px solid var(--border);
+        border-radius: 9px;
+        outline: none;
+        font-family: 'Inter', sans-serif;
+        font-size: 14.5px;
+        background: var(--paper);
+        color: var(--ink);
+        transition: border-color 0.15s ease;
+    }
+
+    .chat-input input:focus { border-color: var(--gold); }
+    .chat-input input::placeholder { color: var(--muted); }
+
+    .chat-input button {
+        padding: 13px 24px;
+        background: var(--navy);
+        color: var(--paper);
+        border: none;
+        border-radius: 9px;
+        cursor: pointer;
+        font-weight: 500;
+        font-size: 14px;
+        transition: background 0.15s ease;
+    }
+
+    .chat-input button:hover { background: var(--navy-light); }
+    .chat-input button:focus-visible,
+    .chat-input input:focus-visible,
+    .topic:focus-visible {
+        outline: 2px solid var(--gold);
+        outline-offset: 2px;
+    }
+
+    @media (max-width: 760px) {
+        .sidebar { display: none; }
+        .topbar, .chat-messages, .chat-input-bar { padding-left: 20px; padding-right: 20px; }
+    }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+    <div class="brand">
+        <div class="mark">UAJK</div>
+        <div>
+            <h1>Student Assistant</h1>
+            <p> The University Of Azad Jammu &amp; Kashmir,Muzaffarabad</p>
+        </div>
+    </div>
+
+    <p class="sidebar-label">Browse Topics</p>
+    <div class="topic-list" id="topicList">
+        <button class="topic" data-q="What documents are required for admission?"><span class="num">01</span>Admission Policy</button>
+        <button class="topic" data-q="What are the hostel rules?"><span class="num">02</span>Student Handbook</button>
+        <button class="topic" data-q="What is the grading policy?"><span class="num">03</span>Grading Policy</button>
+        <button class="topic" data-q="What does the code of conduct say about dress code?"><span class="num">04</span>Code of Conduct</button>
+        <button class="topic" data-q="What is the credit transfer policy?"><span class="num">05</span>Credit Transfer</button>
+        <button class="topic" data-q="Tell me about UAJK university."><span class="num">06</span>University Overview</button>
+        <button class="topic" data-q="What does the graduate education policy say?"><span class="num">07</span>Graduate Education</button>
+    </div>
+
+    <div class="sidebar-foot">Answers are generated only from official UAJK policy documents.</div>
+</aside>
+
+<main class="main">
+    <div class="topbar">
+        <div>
+            <h2>Ask a question</h2>
+            <p>English or Urdu — answers are sourced from official policy documents</p>
+        </div>
+        <div class="status"><span></span>Online</div>
+    </div>
+
+    <div class="chat-messages" id="chatMessages">
+        <div class="empty-state" id="emptyState">
+            <h3>How can I help?</h3>
+            <p>Select a topic on the left, or type your own question below.</p>
+        </div>
+    </div>
+
+    <div class="chat-input-bar">
+        <div class="chat-input">
+            <input type="text" id="userInput" placeholder="Type your question..." onkeypress="handleKeyPress(event)" autofocus>
+            <button onclick="sendMessage()">Send</button>
+        </div>
+    </div>
+</main>
+
+<script>
+    const API_URL = "http://127.0.0.1:8000/chat";
+
+    document.querySelectorAll(".topic").forEach(btn => {
+        btn.addEventListener("click", () => {
+            document.getElementById("userInput").value = btn.dataset.q;
+            sendMessage();
+        });
+    });
+
+    function handleKeyPress(event) {
+        if (event.key === "Enter") sendMessage();
+    }
+
+    function addMessage(text, sender) {
+        const emptyState = document.getElementById("emptyState");
+        if (emptyState) emptyState.remove();
+
+        const messagesDiv = document.getElementById("chatMessages");
+        const messageDiv = document.createElement("div");
+        messageDiv.className = "message " + (sender === "user" ? "user-message" : "bot-message");
+        messageDiv.innerText = text;
+        messagesDiv.appendChild(messageDiv);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        return messageDiv;
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById("userInput");
+        const question = input.value.trim();
+        if (question === "") return;
+
+        addMessage(question, "user");
+        input.value = "";
+
+        const loadingMsg = addMessage("Thinking...", "bot");
+        loadingMsg.classList.add("loading");
+
+        try {
+            const response = await fetch(API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ question: question })
+            });
+            const data = await response.json();
+
+            loadingMsg.innerText = data.answer;
+            loadingMsg.classList.remove("loading");
+        } catch (error) {
+            loadingMsg.innerText = "Could not connect to the server. Please make sure it is running.";
+            loadingMsg.classList.remove("loading");
+        }
+    }
+</script>
+
+</body>
+</html>
