@@ -4,6 +4,7 @@
 # Our existing RAG functions from chat.py
 # ===== Import the libraries we need =====
 from fastapi import FastAPI
+from typing import List, Dict, Optional
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -23,19 +24,37 @@ db_client = chromadb.PersistentClient(path="./chroma_db")
 collection = db_client.get_collection("university_docs")
 
 
-def translate_for_search(question):
+def format_history(history, max_turns=3):
+    if not history:
+        return ""
+    recent = history[-max_turns:]
+    lines = []
+    for turn in recent:
+        lines.append(f"Student: {turn.get('question', '')}")
+        lines.append(f"Assistant: {turn.get('answer', '')}")
+    return "\n".join(lines)
+
+
+def translate_for_search(question, history=None):
+    history_text = format_history(history)
+
+    prompt = f"""Previous conversation (may be empty):
+{history_text}
+
+The student just asked this follow-up question: "{question}"
+
+Rewrite it as a single, clear, standalone English question suitable for searching documents. Use the previous conversation only to resolve pronouns or references (like "iske liye", "uska", "that one"). If the question is already clear and standalone, just translate/repeat it as-is. Only output the rewritten question, nothing else."""
+
     response = client.chat.completions.create(
         model="llama-3.3-70b-versatile",
-        messages=[
-            {"role": "user", "content": f"Translate the following question to clear English. If it is already in English, just repeat it as-is. Only output the translated question, nothing else.\n\nQuestion: {question}"}
-        ],
+        messages=[{"role": "user", "content": prompt}],
         temperature=0,
     )
     return response.choices[0].message.content.strip()
 
 
-def retrieve_chunks(question, n_results=3):
-    search_query = translate_for_search(question)
+def retrieve_chunks(question, history=None, n_results=3):
+    search_query = translate_for_search(question, history)
     question_embedding = embed_model.encode([search_query])
     results = collection.query(
         query_embeddings=question_embedding.tolist(),
@@ -46,10 +65,12 @@ def retrieve_chunks(question, n_results=3):
     return chunks, sources
 
 
-def generate_answer(question, chunks, sources):
+def generate_answer(question, chunks, sources, history=None):
     context = ""
     for chunk, source in zip(chunks, sources):
         context += f"[From: {source}]\n{chunk}\n\n"
+
+    history_text = format_history(history)
 
     prompt = f"""You are a helpful assistant answering questions about University of Azad Jammu & Kashmir (UAJK) policies, using ONLY the context below.
 
@@ -60,6 +81,10 @@ Rules:
 - Do NOT mention any document names, file names, or sources anywhere in your answer.
 - Keep the answer clear and concise.
 - Answer in the same language/style the question was asked in (English or Roman Urdu).
+- Use the previous conversation below only to understand follow-up context (like what "it" or "that" refers to), never as a source of facts.
+
+Previous conversation:
+{history_text}
 
 Context:
 {context}
@@ -74,7 +99,6 @@ Answer:"""
         temperature=0.3,
     )
     return response.choices[0].message.content
-
 
 # ===== Set up the FastAPI app itself =====
 app = FastAPI()
@@ -91,21 +115,22 @@ app.add_middleware(
 # ===== Define what a "chat request" looks like =====
 class ChatRequest(BaseModel):
     question: str
+    history: Optional[List[Dict[str, str]]] = []
 
 
 # ===== This is our main endpoint =====
 @app.post("/chat")
 def chat(request: ChatRequest):
     question = request.question
+    history = request.history or []
 
-    chunks, sources = retrieve_chunks(question)
-    answer = generate_answer(question, chunks, sources)
+    chunks, sources = retrieve_chunks(question, history)
+    answer = generate_answer(question, chunks, sources, history)
 
     return {
         "answer": answer,
         "sources": list(set(sources))
     }
-
 
 # ===== A simple "health check" endpoint =====
 @app.get("/")

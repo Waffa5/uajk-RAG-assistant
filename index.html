@@ -22,7 +22,7 @@
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; }
 
-    body { 
+    body {
         font-family: 'Inter', sans-serif;
         color: var(--ink);
         background: var(--paper);
@@ -30,7 +30,6 @@
         overflow: hidden;
     }
 
-    /* ===== Sidebar ===== */
     .sidebar {
         width: 260px;
         flex-shrink: 0;
@@ -129,7 +128,6 @@
         line-height: 1.5;
     }
 
-    /* ===== Main chat area ===== */
     .main {
         flex: 1;
         display: flex;
@@ -228,6 +226,32 @@
 
     .loading { color: var(--muted); font-style: italic; }
 
+    .bot-message p { margin: 0 0 8px; }
+    .bot-message p:last-child { margin-bottom: 0; }
+    .bot-message ul, .bot-message ol { margin: 0 0 8px 18px; padding: 0; }
+    .bot-message li { margin-bottom: 4px; }
+
+    .message-sources {
+        font-size: 11.5px;
+        color: var(--muted);
+        margin-top: 8px;
+        padding-top: 8px;
+        border-top: 1px dashed var(--border);
+    }
+
+    .clear-btn {
+        background: none;
+        border: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 12px;
+        padding: 7px 14px;
+        border-radius: 7px;
+        cursor: pointer;
+        font-family: 'Inter', sans-serif;
+        transition: 0.15s ease;
+    }
+    .clear-btn:hover { background: var(--paper); color: var(--ink); }
+
     .chat-input-bar {
         padding: 18px 40px 26px;
         background: var(--panel);
@@ -313,7 +337,10 @@
             <h2>Ask a question</h2>
             <p>English or Urdu — answers are sourced from official policy documents</p>
         </div>
-        <div class="status"><span></span>Online</div>
+        <div style="display:flex; align-items:center; gap:16px;">
+            <button id="clearChatBtn" class="clear-btn">Clear Chat</button>
+            <div class="status"><span></span>Online</div>
+        </div>
     </div>
 
     <div class="chat-messages" id="chatMessages">
@@ -333,6 +360,7 @@
 
 <script>
    const API_URL = "http://127.0.0.1:8000/chat";
+   const HISTORY_KEY = "uajk_chat_history";
 
     document.querySelectorAll(".topic").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -345,14 +373,120 @@
         if (event.key === "Enter") sendMessage();
     }
 
-    function addMessage(text, sender) {
+    function loadHistory() {
+        const saved = localStorage.getItem(HISTORY_KEY);
+        if (!saved) return;
+
+        const history = JSON.parse(saved);
+        if (history.length === 0) return;
+
+        history.forEach(msg => addMessage(msg.text, msg.sender, msg.sources));
+    }
+
+    function saveMessage(text, sender, sources) {
+        const saved = localStorage.getItem(HISTORY_KEY);
+        const history = saved ? JSON.parse(saved) : [];
+        history.push({ text, sender, sources: sources || [] });
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    }
+
+    function getRecentHistoryForAPI(maxPairs) {
+        const saved = localStorage.getItem(HISTORY_KEY);
+        if (!saved) return [];
+
+        const stored = JSON.parse(saved);
+        const pairs = [];
+        for (let i = 0; i < stored.length - 1; i++) {
+            if (stored[i].sender === "user" && stored[i + 1].sender === "bot") {
+                pairs.push({ question: stored[i].text, answer: stored[i + 1].text });
+                i++;
+            }
+        }
+        return pairs.slice(-maxPairs);
+    }
+
+    function escapeHtml(str) {
+        const div = document.createElement("div");
+        div.textContent = str;
+        return div.innerHTML;
+    }
+
+    function formatInline(line) {
+        let escaped = escapeHtml(line);
+        escaped = escaped.replace(/\\(.+?)\\/g, "<strong>$1</strong>");
+        return escaped;
+    }
+
+    function formatBotText(text) {
+        const lines = text.split("\n");
+        let html = "";
+        let listBuffer = [];
+        let listType = null;
+
+        function flushList() {
+            if (listBuffer.length > 0) {
+                var openTag = "<" + listType + ">";
+                var closeTag = "</" + listType + ">";
+                var items = "";
+                for (var i = 0; i < listBuffer.length; i++) {
+                    items += "<li>" + listBuffer[i] + "</li>";
+                }
+                html += openTag + items + closeTag;
+                listBuffer = [];
+                listType = null;
+            }
+        }
+
+        lines.forEach(rawLine => {
+            const line = rawLine.trim();
+            if (line === "") { flushList(); return; }
+
+            const bulletMatch = line.match(/^[-]\s+(.)/);
+            const numberMatch = line.match(/^\d+[\.\)]\s+(.*)/);
+
+            if (bulletMatch) {
+                if (listType !== "ul") { flushList(); listType = "ul"; }
+                listBuffer.push(formatInline(bulletMatch[1]));
+            } else if (numberMatch) {
+                if (listType !== "ol") { flushList(); listType = "ol"; }
+                listBuffer.push(formatInline(numberMatch[1]));
+            } else {
+                flushList();
+                html += "<p>" + formatInline(line) + "</p>";
+            }
+        });
+        flushList();
+        return html;
+    }
+
+    function formatSourceName(filename) {
+        return filename
+            .replace(/\.txt$/, "")
+            .replace(/^\d+_/, "")
+            .replace(/_/g, " ")
+            .replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    function addMessage(text, sender, sources) {
         const emptyState = document.getElementById("emptyState");
         if (emptyState) emptyState.remove();
 
         const messagesDiv = document.getElementById("chatMessages");
         const messageDiv = document.createElement("div");
         messageDiv.className = "message " + (sender === "user" ? "user-message" : "bot-message");
-        messageDiv.innerText = text;
+
+        if (sender === "bot") {
+            messageDiv.innerHTML = formatBotText(text);
+            if (sources && sources.length > 0) {
+                const sourcesDiv = document.createElement("div");
+                sourcesDiv.className = "message-sources";
+                sourcesDiv.textContent = "Source: " + sources.map(formatSourceName).join(", ");
+                messageDiv.appendChild(sourcesDiv);
+            }
+        } else {
+            messageDiv.innerText = text;
+        }
+
         messagesDiv.appendChild(messageDiv);
         messagesDiv.scrollTop = messagesDiv.scrollHeight;
         return messageDiv;
@@ -363,7 +497,10 @@
         const question = input.value.trim();
         if (question === "") return;
 
+        const recentHistory = getRecentHistoryForAPI(3);
+
         addMessage(question, "user");
+        saveMessage(question, "user");
         input.value = "";
 
         const loadingMsg = addMessage("Thinking...", "bot");
@@ -373,17 +510,27 @@
             const response = await fetch(API_URL, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ question: question })
+                body: JSON.stringify({ question: question, history: recentHistory })
             });
             const data = await response.json();
 
-            loadingMsg.innerText = data.answer;
-            loadingMsg.classList.remove("loading");
+            loadingMsg.remove();
+            addMessage(data.answer, "bot", data.sources);
+            saveMessage(data.answer, "bot", data.sources);
         } catch (error) {
             loadingMsg.innerText = "Could not connect to the server. Please make sure it is running.";
             loadingMsg.classList.remove("loading");
         }
     }
+
+    document.getElementById("clearChatBtn").addEventListener("click", () => {
+        if (!confirm("Clear all chat history?")) return;
+        localStorage.removeItem(HISTORY_KEY);
+        document.getElementById("chatMessages").innerHTML =
+            '<div class="empty-state" id="emptyState"><h3>How can I help?</h3><p>Select a topic on the left, or type your own question below.</p></div>';
+    });
+
+    loadHistory();
 </script>
 
 </body>
