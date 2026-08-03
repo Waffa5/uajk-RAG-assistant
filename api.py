@@ -12,8 +12,8 @@ import chromadb
 from groq import Groq
 
 # ===== Set up the same RAG system we built in chat.py =====
-import os
-api_key = os.environ["GROQ_API_KEY"]
+with open("api_key.txt", "r") as f:
+    api_key = f.read().strip()
 client = Groq(api_key=api_key)
 
 print("Loading embedding model...")
@@ -108,8 +108,6 @@ def chat(request: ChatRequest):
 
 
 # ===== A simple "health check" endpoint =====
-from fastapi.responses import FileResponse
-
 @app.get("/")
 def home():
-    return FileResponse("index.html")
+    return {"message": "UAJK Chatbot API is running!"}
