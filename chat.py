@@ -2,6 +2,8 @@ from sentence_transformers import SentenceTransformer
 import chromadb
 from groq import Groq
 
+from search import DocumentSearch, question_language
+
 with open("api_key.txt", "r") as f:
     api_key = f.read().strip()
 
@@ -12,11 +14,12 @@ embed_model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2")
 
 db_client = chromadb.PersistentClient(path="./chroma_db")
 collection = db_client.get_collection("university_docs")
+document_search = DocumentSearch(collection, embed_model)
 
 
 def translate_for_search(question):
     response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+        model="openai/gpt-oss-20b",  # chhota model: sirf tarjuma, is ka Groq limit alag hai
         messages=[
             {"role": "user", "content": f"Translate the following question to clear English. If it is already in English, just repeat it as-is. Only output the translated question, nothing else.\n\nQuestion: {question}"}
         ],
@@ -25,16 +28,8 @@ def translate_for_search(question):
     return response.choices[0].message.content.strip()
 
 
-def retrieve_chunks(question, n_results=3):
-    search_query = translate_for_search(question)
-    question_embedding = embed_model.encode([search_query])
-    results = collection.query(
-        query_embeddings=question_embedding.tolist(),
-        n_results=n_results
-    )
-    chunks = results["documents"][0]
-    sources = [meta["source"] for meta in results["metadatas"][0]]
-    return chunks, sources
+def retrieve_chunks(question):
+    return document_search.search(translate_for_search(question))
 
 
 def generate_answer(question, chunks, sources):
@@ -49,18 +44,21 @@ Rules:
 - If the answer is not in the context, say clearly that this information is not available in the provided documents.
 - Format your answer as a bulleted list or numbered list whenever there are multiple points. Use short, clear points instead of long paragraphs.
 - Do NOT mention the document/file name after every single point. Only add ONE line at the very end of your full answer, formatted exactly like this: "Source: [document names]"
+- Some of the context is badly scanned text. If a number or table is unreadable or contradictory, do not guess or estimate it; say that this part is not clearly readable in the documents. Mention this only when it affects your answer; never add a general note about it.
 - Keep the answer clear and concise.
 - Answer in the same language/style the question was asked in (English or Roman Urdu).
 
 Context:
 {context}
-
+ 
 Question: {question}
+
+Write the whole answer in this language: {question_language(question)}
 
 Answer:"""
 
     response = client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
+        model="openai/gpt-oss-120b",
         messages=[{"role": "user", "content": prompt}],
         temperature=0.3,
     )
