@@ -1,6 +1,6 @@
 # AskUAJK: multilingual RAG chatbot for institutional document Q&A
 
-AskUAJK is a chatbot developed as a Final Year Project at the University of Azad Jammu and Kashmir (UAJK). Students, faculty and staff can ask questions in English or Roman Urdu and get answers drawn from university policy documents. If the answer is not in the documents, it says so.
+AskUAJK is a chatbot for the University of Azad Jammu and Kashmir (UAJK). Students, faculty and staff can ask questions in English or Roman Urdu and get answers drawn from university policy documents. If the answer is not in the documents, it says so.
 
 ## Features
 
